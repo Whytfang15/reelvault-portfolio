@@ -1,0 +1,6 @@
+{
+  "name": "FONS",
+  "description": "A Netflix-style portfolio website for YouTube video editor Shivam, built with Next.js, TypeScript, and Tailwind CSS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

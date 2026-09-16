@@ -20,6 +20,12 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       colors: {
+        fons: {
+          blue: '#008CFF',
+          'blue-hover': '#0077db',
+          'blue-light': '#38bdf8',
+          'blue-dark': '#0055b3',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

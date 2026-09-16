@@ -1,11 +1,11 @@
-# ReelVault — Shivam's Video Editor Portfolio
+# FONS — Shivam's Video Editor Portfolio
 
 A Netflix-style portfolio website for YouTube video editor Shivam, built with Next.js, TypeScript, Tailwind CSS, and Supabase.
 
 ## Features
 
 ### Public Site
-- Cinematic dark interface with original "ReelVault" brand identity
+- Cinematic dark interface with original "FONS" brand identity
 - Hero section showing Shivam's name, title, and featured project with backdrop
 - Horizontal scrolling category rows (Netflix-style) — hidden when empty
 - Project cards with hover effects and thumbnails
