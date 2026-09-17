@@ -1,33 +1,177 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Mail, Send, CheckCircle2, Youtube, Twitter, Instagram, Linkedin, ArrowRight, Sparkles, MapPin, Clock, Calendar } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Mail, Send, CheckCircle2, Youtube, Twitter, Instagram, Linkedin, ArrowRight, Sparkles, MapPin, Clock, Calendar, AlertCircle, Loader2 } from 'lucide-react';
 import { SiteSettings, DEFAULT_SITE_SETTINGS } from '@/lib/supabase-client';
 
 interface ContactSectionProps {
   settings?: SiteSettings;
 }
 
+interface FormState {
+  name: string;
+  email: string;
+  projectType: string;
+  videoLink: string;
+  budget: string;
+  message: string;
+  companyWebsite: string; // Honeypot
+}
+
+interface FormErrors {
+  name?: string;
+  email?: string;
+  projectType?: string;
+  budget?: string;
+  videoLink?: string;
+  message?: string;
+  general?: string;
+}
+
 export function ContactSection({ settings }: ContactSectionProps) {
   const current = settings || DEFAULT_SITE_SETTINGS;
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
+
+  const [formData, setFormData] = useState<FormState>({
     name: '',
     email: '',
     projectType: 'YouTube Long-Form (10-25 min)',
     videoLink: '',
     budget: '$500 - $1,500 / video',
     message: '',
+    companyWebsite: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Track when form was mounted to detect automated spam bots
+  const mountTimeRef = useRef<number>(Date.now());
+  useEffect(() => {
+    mountTimeRef.current = Date.now();
+  }, []);
+
+  // Client-side validation
+  const validateForm = (): boolean => {
+    const errors: FormErrors = {};
+
+    if (!formData.name.trim()) {
+      errors.name = 'Creator / Channel name is required.';
+    } else if (formData.name.trim().length < 2) {
+      errors.name = 'Name must be at least 2 characters.';
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!formData.email.trim()) {
+      errors.email = 'Email address is required.';
+    } else if (!emailRegex.test(formData.email.trim())) {
+      errors.email = 'Please enter a valid email address.';
+    }
+
+    if (!formData.projectType) {
+      errors.projectType = 'Please select a production format.';
+    }
+
+    if (!formData.budget) {
+      errors.budget = 'Please select a budget range.';
+    }
+
+    if (formData.videoLink && formData.videoLink.trim() !== '') {
+      try {
+        const parsed = new URL(formData.videoLink.trim());
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          errors.videoLink = 'URL must start with http:// or https://';
+        }
+      } catch {
+        errors.videoLink = 'Please enter a valid URL (e.g., https://drive.google.com/...)';
+      }
+    }
+
+    if (!formData.message.trim()) {
+      errors.message = 'Editorial vision & turnaround notes are required.';
+    } else if (formData.message.trim().length < 10) {
+      errors.message = 'Please provide at least 10 characters detailing your vision.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Prevent duplicate clicks while submitting
+    if (loading) return;
+
+    setSubmitError(null);
+
+    // Validate on client first
+    if (!validateForm()) {
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+
+    try {
+      const elapsedSeconds = (Date.now() - mountTimeRef.current) / 1000;
+
+      const response = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          projectType: formData.projectType,
+          budget: formData.budget,
+          videoLink: formData.videoLink.trim() || undefined,
+          message: formData.message.trim(),
+          honeypot: formData.companyWebsite,
+          elapsedSeconds: elapsedSeconds,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        if (result.fieldErrors) {
+          const mappedErrors: FormErrors = {};
+          for (const key of Object.keys(result.fieldErrors)) {
+            mappedErrors[key as keyof FormErrors] = result.fieldErrors[key][0];
+          }
+          setFieldErrors(mappedErrors);
+        }
+        setSubmitError(result.error || 'Failed to submit inquiry. Please try again.');
+        setLoading(false);
+        return;
+      }
+
+      // Submission succeeded
       setSubmitted(true);
-    }, 600);
+      setFieldErrors({});
+    } catch (err: unknown) {
+      console.error('Submission network error:', err);
+      setSubmitError('A network error occurred while submitting your inquiry. Please check your connection or contact directly via studio email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = () => {
+    setSubmitted(false);
+    setSubmitError(null);
+    setFieldErrors({});
+    setFormData({
+      name: '',
+      email: '',
+      projectType: 'YouTube Long-Form (10-25 min)',
+      videoLink: '',
+      budget: '$500 - $1,500 / video',
+      message: '',
+      companyWebsite: '',
+    });
+    mountTimeRef.current = Date.now();
   };
 
   return (
@@ -164,133 +308,256 @@ export function ContactSection({ settings }: ContactSectionProps) {
           <div className="lg:col-span-7">
             <div className="p-4 sm:p-6 lg:p-8 rounded-lg bg-[#181818] border border-white/[0.08] shadow-2xl">
               {submitted ? (
-                <div className="py-12 text-center space-y-4">
+                <div id="inquiry-success-panel" className="py-12 text-center space-y-4">
                   <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
                   <h3 className="font-netflix text-2xl sm:text-3xl font-black text-white uppercase tracking-wider">
                     Inquiry Received
                   </h3>
-                  <p className="text-sm text-zinc-300 max-w-md mx-auto">
-                    Thank you, {formData.name}. We will inspect your project requirements and follow up at <span className="text-white font-medium">{formData.email}</span> within 24 hours.
+                  <p className="text-sm text-zinc-300 max-w-md mx-auto leading-relaxed">
+                    Thank you, <strong className="text-white">{formData.name}</strong>. We will inspect your project requirements and follow up at <span className="text-[#008CFF] font-semibold">{formData.email}</span> within 24 hours.
                   </p>
                   <button
-                    onClick={() => {
-                      setSubmitted(false);
-                      setFormData({
-                        name: '',
-                        email: '',
-                        projectType: 'YouTube Long-Form (10-25 min)',
-                        videoLink: '',
-                        budget: '$500 - $1,500 / video',
-                        message: '',
-                      });
-                    }}
-                    className="inline-flex items-center space-x-2 px-5 py-2.5 rounded bg-[#252525] hover:bg-[#333333] text-xs font-semibold text-white transition-colors"
+                    id="submit-another-inquiry-btn"
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center space-x-2 px-5 py-2.5 rounded bg-[#252525] hover:bg-[#333333] text-xs font-semibold text-white transition-colors cursor-pointer"
                   >
                     <span>Submit Another Inquiry</span>
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="inquiry-booking-form" onSubmit={handleSubmit} noValidate className="space-y-4">
+                  {/* General submission error banner */}
+                  {submitError && (
+                    <div
+                      id="inquiry-error-banner"
+                      role="alert"
+                      className="p-3.5 rounded bg-red-950/40 border border-red-500/30 text-red-200 text-xs sm:text-sm flex items-start space-x-2.5"
+                    >
+                      <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 leading-relaxed">
+                        <span className="font-bold block text-red-300">Inquiry Submission Failed</span>
+                        <span>{submitError}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Honeypot Spam Protection (hidden visually and from screen readers) */}
+                  <div className="hidden" aria-hidden="true">
+                    <label htmlFor="company_website">Company Website</label>
+                    <input
+                      type="text"
+                      id="company_website"
+                      name="company_website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.companyWebsite}
+                      onChange={(e) => setFormData({ ...formData, companyWebsite: e.target.value })}
+                    />
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Creator / Channel Name */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                        Creator / Channel Name
+                      <label htmlFor="inquiry-creator-name" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                        Creator / Channel Name <span className="text-[#008CFF]">*</span>
                       </label>
                       <input
+                        id="inquiry-creator-name"
                         type="text"
                         required
+                        disabled={loading}
+                        aria-required="true"
+                        aria-invalid={!!fieldErrors.name}
+                        aria-describedby={fieldErrors.name ? 'inquiry-name-error' : undefined}
                         placeholder="e.g. Veritas Studios"
                         value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors"
+                        onChange={(e) => {
+                          setFormData({ ...formData, name: e.target.value });
+                          if (fieldErrors.name) setFieldErrors({ ...fieldErrors, name: undefined });
+                        }}
+                        className={`w-full px-3.5 py-3 rounded bg-[#242424] border ${
+                          fieldErrors.name ? 'border-red-500/80 focus:border-red-500' : 'border-white/10 focus:border-[#008CFF]'
+                        } text-white text-sm focus:outline-none focus:ring-1 ${
+                          fieldErrors.name ? 'focus:ring-red-500' : 'focus:ring-[#008CFF]'
+                        } transition-colors disabled:opacity-50`}
                       />
+                      {fieldErrors.name && (
+                        <p id="inquiry-name-error" className="text-xs text-red-400 font-medium">
+                          {fieldErrors.name}
+                        </p>
+                      )}
                     </div>
+
+                    {/* Email Address */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                        Email Address
+                      <label htmlFor="inquiry-email-address" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                        Email Address <span className="text-[#008CFF]">*</span>
                       </label>
                       <input
+                        id="inquiry-email-address"
                         type="email"
                         required
+                        disabled={loading}
+                        aria-required="true"
+                        aria-invalid={!!fieldErrors.email}
+                        aria-describedby={fieldErrors.email ? 'inquiry-email-error' : undefined}
                         placeholder="you@channel.com"
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors"
+                        onChange={(e) => {
+                          setFormData({ ...formData, email: e.target.value });
+                          if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: undefined });
+                        }}
+                        className={`w-full px-3.5 py-3 rounded bg-[#242424] border ${
+                          fieldErrors.email ? 'border-red-500/80 focus:border-red-500' : 'border-white/10 focus:border-[#008CFF]'
+                        } text-white text-sm focus:outline-none focus:ring-1 ${
+                          fieldErrors.email ? 'focus:ring-red-500' : 'focus:ring-[#008CFF]'
+                        } transition-colors disabled:opacity-50`}
                       />
+                      {fieldErrors.email && (
+                        <p id="inquiry-email-error" className="text-xs text-red-400 font-medium">
+                          {fieldErrors.email}
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Production Format */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                        Production Format
+                      <label htmlFor="inquiry-production-format" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                        Production Format <span className="text-[#008CFF]">*</span>
                       </label>
                       <select
+                        id="inquiry-production-format"
+                        required
+                        disabled={loading}
+                        aria-required="true"
+                        aria-invalid={!!fieldErrors.projectType}
                         value={formData.projectType}
-                        onChange={(e) => setFormData({ ...formData, projectType: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors"
+                        onChange={(e) => {
+                          setFormData({ ...formData, projectType: e.target.value });
+                          if (fieldErrors.projectType) setFieldErrors({ ...fieldErrors, projectType: undefined });
+                        }}
+                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors disabled:opacity-50"
                       >
-                        <option>YouTube Long-Form (10-25 min)</option>
-                        <option>Documentary & Video Essay (20+ min)</option>
-                        <option>High-Retention Challenge / VLOG</option>
-                        <option>Talking Head & Founder Podcast</option>
-                        <option>Viral Shorts & TikTok Package</option>
-                        <option>Monthly Channel Retainer</option>
+                        <option value="YouTube Long-Form (10-25 min)">YouTube Long-Form (10-25 min)</option>
+                        <option value="Documentary & Video Essay (20+ min)">Documentary & Video Essay (20+ min)</option>
+                        <option value="High-Retention Challenge / VLOG">High-Retention Challenge / VLOG</option>
+                        <option value="Talking Head & Founder Podcast">Talking Head & Founder Podcast</option>
+                        <option value="Viral Shorts & TikTok Package">Viral Shorts & TikTok Package</option>
+                        <option value="Monthly Channel Retainer">Monthly Channel Retainer</option>
                       </select>
+                      {fieldErrors.projectType && (
+                        <p className="text-xs text-red-400 font-medium">{fieldErrors.projectType}</p>
+                      )}
                     </div>
+
+                    {/* Budget Range */}
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                        Budget Range
+                      <label htmlFor="inquiry-budget-range" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                        Budget Range <span className="text-[#008CFF]">*</span>
                       </label>
                       <select
+                        id="inquiry-budget-range"
+                        required
+                        disabled={loading}
+                        aria-required="true"
+                        aria-invalid={!!fieldErrors.budget}
                         value={formData.budget}
-                        onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors"
+                        onChange={(e) => {
+                          setFormData({ ...formData, budget: e.target.value });
+                          if (fieldErrors.budget) setFieldErrors({ ...fieldErrors, budget: undefined });
+                        }}
+                        className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors disabled:opacity-50"
                       >
-                        <option>$400 - $750 / cut</option>
-                        <option>$750 - $1,500 / master cut</option>
-                        <option>$1,500 - $3,500+ / documentary</option>
-                        <option>Monthly Retainer ($2,500 - $6,000/mo)</option>
+                        <option value="$400 - $750 / cut">$400 - $750 / cut</option>
+                        <option value="$750 - $1,500 / master cut">$750 - $1,500 / master cut</option>
+                        <option value="$1,500 - $3,500+ / documentary">$1,500 - $3,500+ / documentary</option>
+                        <option value="Monthly Retainer ($2,500 - $6,000/mo)">Monthly Retainer ($2,500 - $6,000/mo)</option>
                       </select>
+                      {fieldErrors.budget && (
+                        <p className="text-xs text-red-400 font-medium">{fieldErrors.budget}</p>
+                      )}
                     </div>
                   </div>
 
+                  {/* Reference Video or Raw Footage Drive (Optional) */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                      Reference Video or Raw Footage Drive (Optional)
+                    <label htmlFor="inquiry-video-link" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                      Reference Video or Raw Footage Drive <span className="text-zinc-500 font-normal text-[11px] lowercase">(optional)</span>
                     </label>
                     <input
+                      id="inquiry-video-link"
                       type="url"
-                      placeholder="Google Drive, Dropbox, or YouTube style reference"
+                      disabled={loading}
+                      aria-invalid={!!fieldErrors.videoLink}
+                      aria-describedby={fieldErrors.videoLink ? 'inquiry-videolink-error' : undefined}
+                      placeholder="https://drive.google.com/... or https://youtube.com/..."
                       value={formData.videoLink}
-                      onChange={(e) => setFormData({ ...formData, videoLink: e.target.value })}
-                      className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors"
+                      onChange={(e) => {
+                        setFormData({ ...formData, videoLink: e.target.value });
+                        if (fieldErrors.videoLink) setFieldErrors({ ...fieldErrors, videoLink: undefined });
+                      }}
+                      className={`w-full px-3.5 py-3 rounded bg-[#242424] border ${
+                        fieldErrors.videoLink ? 'border-red-500/80 focus:border-red-500' : 'border-white/10 focus:border-[#008CFF]'
+                      } text-white text-sm focus:outline-none focus:ring-1 ${
+                        fieldErrors.videoLink ? 'focus:ring-red-500' : 'focus:ring-[#008CFF]'
+                      } transition-colors disabled:opacity-50`}
                     />
+                    {fieldErrors.videoLink && (
+                      <p id="inquiry-videolink-error" className="text-xs text-red-400 font-medium">
+                        {fieldErrors.videoLink}
+                      </p>
+                    )}
                   </div>
 
+                  {/* Editorial Vision & Target Turnaround */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
-                      Editorial Vision & Target Turnaround
+                    <label htmlFor="inquiry-editorial-vision" className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
+                      Editorial Vision & Target Turnaround <span className="text-[#008CFF]">*</span>
                     </label>
                     <textarea
+                      id="inquiry-editorial-vision"
                       rows={4}
                       required
+                      disabled={loading}
+                      aria-required="true"
+                      aria-invalid={!!fieldErrors.message}
+                      aria-describedby={fieldErrors.message ? 'inquiry-vision-error' : undefined}
                       placeholder="Share your channel's target audience, preferred pacing, and any upcoming upload deadlines..."
                       value={formData.message}
-                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      className="w-full px-3.5 py-3 rounded bg-[#242424] border border-white/10 text-white text-sm focus:outline-none focus:border-[#008CFF] focus:ring-1 focus:ring-[#008CFF] transition-colors resize-none"
+                      onChange={(e) => {
+                        setFormData({ ...formData, message: e.target.value });
+                        if (fieldErrors.message) setFieldErrors({ ...fieldErrors, message: undefined });
+                      }}
+                      className={`w-full px-3.5 py-3 rounded bg-[#242424] border ${
+                        fieldErrors.message ? 'border-red-500/80 focus:border-red-500' : 'border-white/10 focus:border-[#008CFF]'
+                      } text-white text-sm focus:outline-none focus:ring-1 ${
+                        fieldErrors.message ? 'focus:ring-red-500' : 'focus:ring-[#008CFF]'
+                      } transition-colors resize-none disabled:opacity-50`}
                     />
+                    {fieldErrors.message && (
+                      <p id="inquiry-vision-error" className="text-xs text-red-400 font-medium">
+                        {fieldErrors.message}
+                      </p>
+                    )}
                   </div>
 
+                  {/* Submit Button */}
                   <button
+                    id="submit-inquiry-btn"
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3.5 px-6 rounded bg-[#008CFF] hover:bg-[#0077db] text-white font-bold text-sm sm:text-base uppercase tracking-wider shadow-xl shadow-[#008CFF]/25 flex items-center justify-center space-x-2 transition-all transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 cursor-pointer min-h-[44px]"
+                    className="w-full py-3.5 px-6 rounded bg-[#008CFF] hover:bg-[#0077db] text-white font-bold text-sm sm:text-base uppercase tracking-wider shadow-xl shadow-[#008CFF]/25 flex items-center justify-center space-x-2 transition-all transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none cursor-pointer min-h-[44px]"
                   >
                     {loading ? (
-                      <span>Submitting Inquiry...</span>
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Submitting Inquiry...</span>
+                      </>
                     ) : (
                       <>
                         <span>Get Started • Book Cut</span>
@@ -307,4 +574,3 @@ export function ContactSection({ settings }: ContactSectionProps) {
     </section>
   );
 }
-

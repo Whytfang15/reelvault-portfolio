@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { supabase, Category, Project, SiteSettings, DEFAULT_SITE_SETTINGS, getSiteSettings } from '@/lib/supabase-client';
+import { supabase, Category, Project, SiteSettings, DEFAULT_SITE_SETTINGS, getSiteSettings, INITIAL_CATEGORIES, INITIAL_PROJECTS, ensureProjectDefaults } from '@/lib/supabase-client';
 import { Navbar } from '@/components/navbar';
 import { FeaturedHero } from '@/components/featured-hero';
 import { CategoryRow } from '@/components/category-row';
@@ -11,10 +11,10 @@ import { ContactSection } from '@/components/contact-section';
 import { Footer } from '@/components/footer';
 
 export default function HomePage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
+  const [projects, setProjects] = useState<Project[]>(INITIAL_PROJECTS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [featuredProject, setFeaturedProject] = useState<Project | null>(null);
+  const [featuredProject, setFeaturedProject] = useState<Project | null>(INITIAL_PROJECTS[0] || null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -62,13 +62,18 @@ export default function HomePage() {
     loadAllData();
 
     // Listen for cross-tab or local updates to site_settings or projects
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'fons_site_settings' || e.key === 'fons_projects' || e.key === 'fons_categories') {
+    const handleStorageChange = (e: any) => {
+      const key = e?.key || e?.detail?.key;
+      if (!key || key === 'fons_site_settings' || key === 'fons_projects' || key === 'fons_categories') {
         loadAllData();
       }
     };
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('fons_storage_update', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('fons_storage_update', handleStorageChange);
+    };
   }, []);
 
   const displayProjects = searchQuery.trim()
@@ -130,6 +135,15 @@ export default function HomePage() {
         allProjects={projects}
         onSelectProject={(proj) => setSelectedProject(proj)}
         onClose={() => setSelectedProject(null)}
+        onUpdateProject={(updatedProj) => {
+          setSelectedProject(updatedProj);
+          setProjects((prev) =>
+            prev.map((p) => (p.id === updatedProj.id ? updatedProj : p))
+          );
+          if (featuredProject?.id === updatedProj.id) {
+            setFeaturedProject(updatedProj);
+          }
+        }}
       />
     </main>
   );

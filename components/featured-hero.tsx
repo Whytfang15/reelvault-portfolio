@@ -19,7 +19,13 @@ export function FeaturedHero({ featuredProject, onWatch, settings }: FeaturedHer
   if (!featuredProject) {
     return (
       <div className="relative pt-36 pb-20 px-4 max-w-7xl mx-auto text-center">
-        <h1 className="font-netflix text-5xl sm:text-7xl font-black text-white tracking-wider">
+        <h1
+          className="font-netflix font-black text-white tracking-wider max-w-2xl mx-auto leading-tight"
+          style={{
+            fontSize: 'clamp(2rem, 5vw, 3.5rem)',
+            textWrap: 'balance',
+          }}
+        >
           {currentSettings.site_name || 'FONS'}
         </h1>
         <p className="mt-4 text-zinc-400 max-w-xl mx-auto text-sm sm:text-base">
@@ -65,8 +71,8 @@ export function FeaturedHero({ featuredProject, onWatch, settings }: FeaturedHer
       </div>
 
       {/* Hero Content Container */}
-      <div className="relative z-10 max-w-[1536px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 2xl:px-16 w-full flex flex-col md:flex-row md:items-end justify-between gap-5 sm:gap-8">
-        <div className="max-w-2xl lg:max-w-3xl space-y-3 sm:space-y-5">
+      <div className="relative z-10 max-w-[1536px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 2xl:px-16 w-full flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
+        <div className="max-w-xl lg:max-w-2xl space-y-2.5 sm:space-y-3.5">
           {/* Netflix Originals Brand Ribbon */}
           <div className="flex items-center space-x-2 text-xs font-bold tracking-[0.25em] uppercase text-zinc-300">
             <span className="w-5 h-5 rounded bg-[#008CFF] text-white flex items-center justify-center font-netflix text-sm font-black shadow-md shadow-[#008CFF]/40 flex-shrink-0">
@@ -77,53 +83,26 @@ export function FeaturedHero({ featuredProject, onWatch, settings }: FeaturedHer
             </span>
           </div>
 
-          {/* Cinematic Large Title */}
-          <h1 className="font-netflix text-2xl xs:text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-black text-white tracking-wide leading-[0.96] drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] max-w-4xl break-words">
+          {/* Cinematic Large Title - Scaled with clamp and balanced wrapping */}
+          <h1
+            className="font-netflix font-black text-white tracking-wide leading-[1.05] sm:leading-[1.02] drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] max-w-xl lg:max-w-2xl break-words"
+            style={{
+              fontSize: 'clamp(1.75rem, 4vw + 0.5rem, 3.25rem)',
+              textWrap: 'balance',
+            }}
+          >
             {heroTitle}
           </h1>
 
-          {/* Top 10 Rank & Streaming Metadata */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-semibold text-zinc-300">
-            {/* Top 10 Red Box */}
-            <div className="flex items-center space-x-1.5 bg-[#008CFF] text-white px-2 py-0.5 rounded font-black text-[10px] sm:text-[11px] tracking-wider uppercase shadow-md flex-shrink-0">
-              <span className="font-netflix text-xs sm:text-sm">TOP 10</span>
-              <span className="text-[9px] sm:text-[10px] font-sans font-bold">
-                {currentSettings.hero_top10_badge || '#1 in Portfolio'}
-              </span>
-            </div>
 
-            {/* Match Rating */}
-            <span className="text-emerald-400 font-bold text-xs sm:text-sm tracking-wide">
-              {currentSettings.hero_match_rate || '99% Match'}
-            </span>
-
-            {/* Year */}
-            <span className="text-zinc-300 font-medium text-xs sm:text-sm">
-              {currentSettings.hero_year || '2026'}
-            </span>
-
-            {/* Quality Badges */}
-            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold border border-white/40 text-zinc-300 bg-black/40">
-              {currentSettings.hero_quality_badge || '4K Ultra HD'}
-            </span>
-
-            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold border border-white/40 text-zinc-300 bg-black/40">
-              {currentSettings.hero_audio_badge || 'Spatial Audio 5.1'}
-            </span>
-
-            {/* Category */}
-            <span className="text-zinc-400 font-medium hidden sm:inline">
-              • {featuredProject.category?.name || 'Documentary Cut'}
-            </span>
-          </div>
 
           {/* Synopsis */}
-          <p className="text-xs sm:text-base text-zinc-200 line-clamp-3 sm:line-clamp-4 leading-relaxed drop-shadow max-w-xl lg:max-w-2xl font-normal">
+          <p className="text-xs sm:text-sm md:text-base text-zinc-200 line-clamp-2 sm:line-clamp-3 leading-relaxed drop-shadow max-w-lg lg:max-w-xl font-normal">
             {heroDescription}
           </p>
 
           {/* Call to Actions (Netflix Signature Buttons) */}
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 pt-1 sm:pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 pt-1 sm:pt-1.5">
             {/* Play Button */}
             <button
               onClick={() => onWatch(featuredProject)}

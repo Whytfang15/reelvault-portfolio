@@ -22,6 +22,22 @@ export interface Project {
   created_at: string;
   updated_at: string;
   category?: Category;
+
+  // Customizable Video Panel Section Fields
+  editor_name?: string;
+  software_suite?: string;
+  retention_rate?: string;
+  highlights_title?: string;
+  retention_highlights?: string[];
+  cta_button_text?: string;
+  cta_button_link?: string;
+  genre_tag?: string;
+  quality_badge?: string;
+  audio_badge?: string;
+  age_rating?: string;
+  release_year?: string;
+  match_percentage?: number | string;
+  trending_badge?: string;
 }
 
 export interface SiteSettings {
@@ -166,7 +182,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   updated_at: new Date().toISOString(),
 };
 
-const INITIAL_CATEGORIES: Category[] = [
+export const INITIAL_CATEGORIES: Category[] = [
   {
     id: 'cat-1',
     name: 'Documentary & Storytelling',
@@ -197,7 +213,7 @@ const INITIAL_CATEGORIES: Category[] = [
   },
 ];
 
-const INITIAL_PROJECTS: Project[] = [
+export const INITIAL_PROJECTS: Project[] = [
   {
     id: 'proj-1',
     title: 'The Rise of AI Cinema: A Deep Dive Documentary',
@@ -425,6 +441,35 @@ const INITIAL_PROJECTS: Project[] = [
   },
 ];
 
+// Helper to ensure all video panel fields have sensible defaults
+export function ensureProjectDefaults(p: Project): Project {
+  const highlights = Array.isArray(p.retention_highlights) && p.retention_highlights.length > 0
+    ? p.retention_highlights
+    : [
+        'Hook engineered to prevent 30-second drop-off',
+        'Bespoke sound design & micro-risers every 2.5s',
+        'Kinetic typography & zoom snaps',
+        'Color graded for vibrant mobile HDR displays',
+      ];
+
+  return {
+    ...p,
+    editor_name: p.editor_name || 'Shivam',
+    genre_tag: p.genre_tag || (p.category?.name || 'Showcase Edit'),
+    software_suite: p.software_suite || 'Premiere Pro, After Effects, DaVinci Resolve, iZotope RX',
+    retention_rate: p.retention_rate || '65%+ Average View Duration',
+    highlights_title: p.highlights_title || 'Retention Architecture Highlights',
+    retention_highlights: highlights,
+    cta_button_text: p.cta_button_text || 'Commission Similar Edit',
+    cta_button_link: p.cta_button_link || '#contact',
+    quality_badge: p.quality_badge || '4K Ultra HD',
+    audio_badge: p.audio_badge || 'Spatial Audio',
+    age_rating: p.age_rating || '16+',
+    release_year: p.release_year || '2026',
+    match_percentage: p.match_percentage || 98,
+  };
+}
+
 // Helper to get / set mock data in localStorage if available
 function getStorage<T>(key: string, defaultVal: T): T {
   if (typeof window === 'undefined') return defaultVal;
@@ -440,6 +485,12 @@ function setStorage<T>(key: string, val: T): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(key, JSON.stringify(val));
+    try {
+      window.dispatchEvent(new CustomEvent('fons_storage_update', { detail: { key } }));
+      window.dispatchEvent(new Event('storage'));
+    } catch {
+      // fallback
+    }
   } catch (e) {
     console.error('Local storage write error', e);
   }
@@ -480,9 +531,13 @@ class MockSupabaseClient {
         const deletedIds = new Set(getStorage<string[]>(DELETED_PROJECTS_KEY, []));
         if (deletedIds.size > 0) {
           const current = getStorage<Project[]>(PROJECTS_KEY, []);
-          const sanitized = current.filter((p) => !deletedIds.has(p.id));
-          if (sanitized.length !== current.length) {
-            setStorage(PROJECTS_KEY, sanitized);
+          const sanitized = current.filter((p) => !deletedIds.has(p.id)).map(ensureProjectDefaults);
+          setStorage(PROJECTS_KEY, sanitized);
+        } else {
+          const current = getStorage<Project[]>(PROJECTS_KEY, []);
+          if (current.length > 0) {
+            const withDefaults = current.map(ensureProjectDefaults);
+            setStorage(PROJECTS_KEY, withDefaults);
           }
         }
       }
@@ -552,7 +607,7 @@ class MockSupabaseClient {
           // Join category if requested
           const cats: Category[] = getStorage(CATEGORIES_KEY, INITIAL_CATEGORIES);
           const catMap = new Map(cats.map((c) => [c.id, c]));
-          const withCats = projs.map((p) => ({
+          const withCats = projs.map((p) => ensureProjectDefaults({
             ...p,
             category: catMap.get(p.category_id),
           }));

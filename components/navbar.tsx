@@ -119,8 +119,6 @@ export function Navbar({ onSearch, settings }: NavbarProps) {
   const navLinks = [
     { label: currentSettings.nav_home || 'Home', href: '#featured', id: 'home' },
     { label: currentSettings.nav_portfolio || 'Shows', href: '#portfolio', id: 'shows' },
-    { label: 'Master Cuts', href: '#portfolio', id: 'movies' },
-    { label: 'New & Popular', href: '#portfolio', id: 'popular' },
     { label: currentSettings.nav_about || 'About Craft', href: '#about', id: 'about' },
     { label: currentSettings.nav_contact || 'Inquire', href: '#contact', id: 'contact' },
   ];
